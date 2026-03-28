@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MATRIX: EVOLUTION V13.3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=JetBrains+Mono&display=swap');
+        :root { --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; --bg: #000; --glass: rgba(10, 10, 25, 0.9); --red: #ff3e3e; --green: #2ecc71; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: white; font-family: 'JetBrains Mono', monospace; }
+        canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        
+        #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; display: none; flex-direction: column; align-items: center; padding: 10px; background: rgba(0,0,0,0.85); border-bottom: 1px solid rgba(0,242,255,0.2); }
+        #royal-banner { width: 100%; max-width: 600px; height: 30px; background: var(--gold); color: black; display: flex; align-items: center; justify-content: center; font-family: 'Orbitron'; font-size: 0.6rem; font-weight: 900; border-radius: 4px; margin-bottom: 8px; text-transform: uppercase; transition: 0.4s; text-align: center; }
+        .broadcast-active { background: var(--pink) !important; color: white !important; box-shadow: 0 0 15px var(--pink); animation: pulse 1s infinite; }
+        
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+
+        .nav-bar { display: flex; gap: 4px; width: 100%; max-width: 650px; justify-content: center; margin-bottom: 8px; flex-wrap: wrap; }
+        .nav-btn { background: var(--glass); color: white; border: 1px solid rgba(255,255,255,0.1); padding: 8px 2px; border-radius: 6px; font-family: 'Orbitron'; font-size: 0.45rem; cursor: pointer; flex: 1; min-width: 60px; }
+        .nav-btn.active { background: var(--neon); color: black; border-color: var(--neon); font-weight: 900; }
+
+        .screen { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; padding: 190px 20px 40px 20px; overflow-y: auto; background: rgba(0,0,0,0.88); backdrop-filter: blur(12px); }
+        .panel { background: var(--glass); border-radius: 12px; padding: 15px; border: 1px solid rgba(0, 242, 255, 0.2); width: 100%; max-width: 500px; margin: 0 auto 15px auto; text-align: center; }
+        
+        .grade-pill { flex:1; padding:10px; border:1px solid #333; border-radius:8px; font-family:'Orbitron'; font-size:0.5rem; text-align:center; cursor: pointer; }
+        .grade-pill.active { border-color: var(--neon); color: var(--neon); background: rgba(0, 242, 255, 0.1); }
+
+        #q-text { font-size: 3.5rem; font-family: 'Orbitron'; color: var(--neon); text-align: center; margin: 15px 0; text-shadow: 0 0 20px var(--neon); }
+        #opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 400px; margin: 0 auto; }
+        .math-opt { width: 100%; padding: 22px; border-radius: 12px; border: 2px solid var(--neon); background: rgba(0, 242, 255, 0.05); color: white; font-family: 'Orbitron'; font-size: 1.4rem; cursor: pointer; }
+
+        .input-field { width: 100%; padding: 12px; margin: 5px 0; background: #000; border: 1px solid #333; color: white; border-radius: 8px; font-family: 'Orbitron'; text-align: center; font-size: 0.75rem; }
+        .action-btn { width: 100%; padding: 14px; border-radius: 8px; border: none; font-weight: 900; background: var(--pink); color: white; font-family: 'Orbitron'; text-transform: uppercase; cursor: pointer; font-size: 0.75rem; margin-top: 6px; }
+        .archive-table { width: 100%; font-size: 0.48rem; border-collapse: collapse; }
+        .archive-table td { padding: 6px; border-bottom: 1px solid #222; }
+    </style>
+</head>
+<body>
+    <canvas id="world"></canvas>
+    
+    <div id="screen-auth" class="screen" style="display:flex; justify-content:center; align-items:center; z-index:5000; padding:0; background: #000;">
+        <div class="panel" style="max-width: 320px;">
+            <h1 style="font-family:'Orbitron'; color:var(--neon); font-size: 1.2rem; margin-bottom:20px;">MATRIX: EVOLUTION</h1>
+            <input type="text" id="auth-u" class="input-field" placeholder="USER ID">
+            <input type="password" id="auth-p" class="input-field" placeholder="PASSCODE">
+            <button class="action-btn" style="background:var(--neon); color:black;" onclick="Auth.execute()">INITIALIZE</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div id="royal-banner">MATRIX SECURED</div>
+        <div class="nav-bar">
+            <button id="nav-core" class="nav-btn" onclick="Router.go('core')">MATH</button>
+            <button id="nav-shop" class="nav-btn" onclick="Router.go('shop')">SHOP</button>
+            <button id="nav-collection" class="nav-btn" onclick="App.openCollection()">BACKPACK</button>
+            <button id="nav-rank" class="nav-btn" onclick="Router.go('rank')">RANK</button>
+            <button id="nav-king" class="nav-btn" style="display:none; color:var(--gold);" onclick="Router.go('king')">KING</button>
+        </div>
+        <div style="display:flex; gap:12px; font-family:'Orbitron'; font-size:0.75rem; width:100%; justify-content:center; padding: 5px;">
+            <div style="color:var(--gold);">💎 <span id="gems-display">0</span></div>
+            <div style="color:var(--pink);">RB: <span id="rb-display">0</span></div>
+            <div style="color:var(--neon);">POOL: <span id="jackpot-display">0</span></div>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen">
+        <div class="grade-bar" style="display:flex; gap:8px; justify-content:center; margin-bottom:15px; width:100%; max-width:400px; margin:0 auto 15px auto;">
+            <div id="gp-1" class="grade-pill" onclick="App.setGrade(1)">G 1-4</div>
+            <div id="gp-5" class="grade-pill" onclick="App.setGrade(5)">G 5-10</div>
+            <div id="gp-11" class="grade-pill" onclick="App.setGrade(11)">ADULT</div>
+        </div>
+        <div id="q-text">...</div>
+        <div id="opt-grid"></div>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center;">MARKET</h2>
+        <div id="shop-list" style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;"></div>
+        <div class="panel" style="margin-top:20px; border-color:var(--pink);">
+            <h3 id="rb-cost-preview" style="font-family:'Orbitron'; font-size:0.6rem; margin-bottom:10px;">COST: ---</h3>
+            <button id="btn-rebirth" class="action-btn">REBIRTH</button>
+        </div>
+    </div>
+
+    <div id="screen-collection" class="screen"><h2 style="font-family:'Orbitron'; text-align:center;">BACKPACK</h2><div id="item-grid" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;"></div></div>
+    <div id="screen-rank" class="screen"><div id="leaderboard" class="panel"></div></div>
+
+    <div id="screen-king" class="screen">
+        <h2 style="font-family:'Orbitron'; text-align:center; color:var(--gold);">KING OVERRIDE</h2>
+        <div class="panel" style="border-color:var(--gold)"><input type="text" id="k-broadcast" class="input-field" placeholder="GLOBAL ALERT..."><button class="action-btn" style="background:var(--gold); color:black;" onclick="App.sendBroadcast()">BROADCAST</button></div>
+        <div class="panel" style="border-color:var(--neon)">
+            <h3 style="font-family:'Orbitron'; font-size:0.7rem;">SECURITY ARCHIVE</h3>
+            <div style="max-height: 180px; overflow-y: auto;"><table class="archive-table"><tbody id="archive-list"></tbody></table></div>
+        </div>
+        <div class="panel" style="border-color:var(--pink)"><input type="text" id="k-jack-u" class="input-field" placeholder="RECIPIENT ID"><button class="action-btn" style="background:var(--pink);" onclick="App.releaseJackpot()">DISTRIBUTE POOL</button></div>
+        <div class="panel" style="border-color:var(--green)"><input type="text" id="k-send-u" class="input-field" placeholder="TARGET ID"><input type="number" id="k-send-a" class="input-field" placeholder="AMOUNT"><button class="action-btn" style="background:var(--green); color:black;" onclick="App.dispatchGems()">AUTHORIZE GEMS</button></div>
+    </div>
+
+<script>
+const firebaseConfig = { databaseURL: "https://nexus-firebase-900d4-default-rtdb.firebaseio.com/" };
+firebase.initializeApp(firebaseConfig);
+const DB = firebase.database();
+
+const Auth = {
+    async execute() {
+        const u = document.getElementById('auth-u').value.toUpperCase().trim();
+        const p = document.getElementById('auth-p').value.trim();
+        if(!u || !p) return;
+        const s = await DB.ref('users/' + u).once('value');
+        let d = s.val();
+        if(!d) { d = { name: u, pass: p, gems: 500, rebirth: 0, grade: 5 }; await DB.ref('users/' + u).set(d); }
+        if(d.pass === p) {
+            DB.ref('system/archive').push({ u: u, t: new Date().toLocaleString() });
+            document.getElementById('screen-auth').style.display='none';
+            document.getElementById('hud').style.display='flex';
+            if(u === 'KING') document.getElementById('nav-king').style.display='block';
+            App.init(d); Router.go('core');
+        } else alert("DENIED");
+    }
+};
+
+const Router = {
+    go(s) {
+        document.querySelectorAll('.screen').forEach(x => x.style.display='none');
+        document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+        document.getElementById('screen-'+s).style.display = (s==='core'?'flex':'block');
+        if(document.getElementById('nav-'+s)) document.getElementById('nav-'+s).classList.add('active');
+        if(s==='shop') App.drawShop();
+        if(s==='king') App.drawArchive();
+    }
+};
+
+const App = {
+    init(d) {
+        this.u = d.name; this.grade = d.grade || 5; this.rebirth = d.rebirth || 0; this.gems = d.gems || 0;
+        this.setupSync(); this.init3D(); this.animate(); this.setGrade(this.grade);
+        
+        document.getElementById('btn-rebirth').onclick = () => {
+            const cost = 5000 + (this.rebirth * 5000); // 5000 Higher each level
+            if(this.gems >= cost) {
+                DB.ref('users/'+this.u).update({ rebirth: this.rebirth + 1, gems: 0 });
+                DB.ref('system/broadcast').set(`${this.u} HAS EVOLVED TO RB ${this.rebirth + 1}!`);
+            } else alert(`NEED ${cost} 💎`);
+        };
+    },
+    setupSync() {
+        DB.ref('users/'+this.u).on('value', s => {
+            const val = s.val(); if(!val) return;
+            this.gems = val.gems || 0; this.rebirth = val.rebirth || 0;
+            document.getElementById('gems-display').innerText = Math.floor(this.gems).toLocaleString();
+            document.getElementById('rb-display').innerText = this.rebirth;
+            document.getElementById('rb-cost-preview').innerText = `COST: ${5000 + (this.rebirth * 5000)} 💎`;
+        });
+        DB.ref('system/jackpot').on('value', s => { document.getElementById('jackpot-display').innerText = (s.val()||0).toLocaleString(); });
+        DB.ref('system/broadcast').on('value', s => { 
+            const m = s.val(); if(!m) return;
+            const b = document.getElementById('royal-banner'); b.innerText = m; b.classList.add('broadcast-active');
+            setTimeout(() => { b.innerText = "MATRIX SECURED"; b.classList.remove('broadcast-active'); }, 8000);
+        });
+        DB.ref('users').on('value', s => {
+            const lb = document.getElementById('leaderboard'); lb.innerHTML = '<h3>RANKINGS</h3>';
+            let uArr = []; s.forEach(c => { const u = c.val(); if(u.name !== 'KING' && u.name !== 'QUEEN') uArr.push(u); });
+            uArr.sort((a,b) => b.gems - a.gems).slice(0,10).forEach((u, i) => {
+                lb.innerHTML += `<div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid #222; font-size:0.75rem;"><span>#${i+1} ${u.name}</span><span>${Math.floor(u.gems).toLocaleString()}</span></div>`;
+            });
+        });
+    },
+    setGrade(g) {
+        this.grade = g;
+        document.querySelectorAll('.grade-pill').forEach(p => p.classList.remove('active'));
+        document.getElementById('gp-'+g).classList.add('active');
+        this.nextQ();
+    },
+    nextQ() {
+        let a, b, reward;
+        if(this.grade == 1) { a = rand(1,12); b = rand(1,12); this.ans = a + b; reward = 50; }
+        else if(this.grade == 5) { a = rand(2,15); b = rand(2,15); this.ans = a * b; reward = 100; }
+        else { a = rand(12,40); b = rand(12,40); this.ans = a * b; reward = 250; }
+        document.getElementById('q-text').innerText = `${a} ${this.grade==1?'+':'×'} ${b}`;
+        const grid = document.getElementById('opt-grid'); grid.innerHTML = '';
+        [this.ans, this.ans+rand(1,5), this.ans-rand(1,5), this.ans+10].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className = 'math-opt'; btn.innerText = o;
+            btn.onclick = () => {
+                if(o === this.ans) this.gems += Math.floor(reward * (1+(this.rebirth*0.1)));
+                else { this.gems = Math.max(0, this.gems - 50); DB.ref('system/jackpot').transaction(j => (j||0)+50); }
+                DB.ref('users/'+this.u).update({gems: this.gems}); this.nextQ();
+            };
+            grid.appendChild(btn);
+        });
+    },
+    sendBroadcast() { if(this.u === 'KING') { DB.ref('system/broadcast').set("👑 KING: " + document.getElementById('k-broadcast').value.toUpperCase()); document.getElementById('k-broadcast').value=''; } },
+    async releaseJackpot() {
+        const t = document.getElementById('k-jack-u').value.toUpperCase();
+        const s = await DB.ref('system/jackpot').once('value'); const val = s.val() || 0;
+        if(this.u === 'KING' && t && val > 0) {
+            DB.ref('users/'+t+'/gems').transaction(g => (g||0)+val); DB.ref('system/jackpot').set(0);
+            DB.ref('system/broadcast').set(`KING RELEASED ${val} POOL GEMS TO ${t}!`);
+        }
+    },
+    dispatchGems() { if(this.u === 'KING') { const t = document.getElementById('k-send-u').value.toUpperCase(); const a = parseInt(document.getElementById('k-send-a').value); if(t && a) DB.ref('users/'+t+'/gems').transaction(g => (g||0)+a); } },
+    drawArchive() { DB.ref('system/archive').limitToLast(10).on('value', s => { const l = document.getElementById('archive-list'); l.innerHTML = ''; s.forEach(c => { l.innerHTML = `<tr><td>${c.val().u}</td><td>${c.val().t}</td></tr>` + l.innerHTML; }); }); },
+    drawShop() { /* Placeholder for shop logic */ },
+    openCollection() { Router.go('collection'); },
+    init3D() { 
+        this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), alpha: true });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(15, 1), new THREE.MeshBasicMaterial({color: 0x00f2ff, wireframe: true}));
+        this.scene.add(this.mesh); this.camera.position.z = 40;
+    },
+    animate() { requestAnimationFrame(()=>this.animate()); if(this.mesh) this.mesh.rotation.y += 0.005; this.renderer.render(this.scene, this.camera); }
+};
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+</script>
+</body>
+</html>
